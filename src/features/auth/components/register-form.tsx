@@ -1,6 +1,6 @@
 "use client";
 
-import React, { ChangeEvent, FormEvent, useState } from "react";
+import React, { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -36,8 +36,13 @@ const RegistrationForm = () => {
     handleSubmit,
     control,
     formState: { errors },
-  } = useForm({
+  } = useForm<RegisterUserWithConfirmData>({
     resolver: zodResolver(registerUserWithConfirmSchema),
+
+    // ✅ FIX 1: default value
+    defaultValues: {
+      role: "",
+    },
   });
 
   const router = useRouter();
@@ -46,14 +51,21 @@ const RegistrationForm = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const onSubmit = async (data: RegisterUserWithConfirmData) => {
+    console.log("DATA:", data);
+
     const result = await registerUserAction(data);
 
-    if (result.status === "SUCCESS") {
+    console.log("RESULT:", result);
+
+    // ✅ FIX 2: safe check
+    if (result?.status === "SUCCESS") {
+      toast.success(result.message);
+
       if (data.role === "employer") router.push("/employer-dashboard");
       else router.push("/dashboard");
+    } else {
+      toast.error(result?.message || "Something went wrong");
     }
-    if (result.status === "SUCCESS") toast.success(result.message);
-    else toast.error(result.message);
   };
 
   return (
@@ -69,38 +81,17 @@ const RegistrationForm = () => {
 
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            {/* Name Field */}
+
+            {/* Name */}
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name *</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="name"
-                  type="text"
-                  placeholder="Enter your full name"
-                  required
-                  {...register("name")}
-                  className={`pl-10 `}
-                />
-              </div>
+              <Label>Full Name *</Label>
+              <Input {...register("name")} placeholder="Enter your full name" />
             </div>
 
-            {/* Username Field */}
+            {/* Username */}
             <div className="space-y-2">
-              <Label htmlFor="userName">Username *</Label>
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="userName"
-                  type="text"
-                  placeholder="Choose a username"
-                  required
-                  {...register("userName")}
-                  className={`pl-10 ${
-                    errors.userName ? "border-destructive" : ""
-                  }`}
-                />
-              </div>
+              <Label>Username *</Label>
+              <Input {...register("userName")} placeholder="Choose username" />
               {errors.userName && (
                 <p className="text-sm text-destructive">
                   {errors.userName.message}
@@ -108,31 +99,24 @@ const RegistrationForm = () => {
               )}
             </div>
 
-            {/* Email Field */}
+            {/* Email */}
             <div className="space-y-2">
-              <Label htmlFor="email">Email Address *</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="Enter your email"
-                  {...register("email")}
-                  required
-                  className={`pl-10 `}
-                />
-              </div>
+              <Label>Email *</Label>
+              <Input type="email" {...register("email")} />
             </div>
 
-            {/* Role Selection */}
-            <div className="space-y-2 w-full">
-              <Label htmlFor="role">I am a *</Label>
+            {/* ✅ FIXED ROLE SELECT */}
+            <div className="space-y-2">
+              <Label>I am a *</Label>
               <Controller
                 name="role"
                 control={control}
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger className="w-full">
+                  <Select
+                    value={field.value || ""}   // ✅ FIX 3
+                    onValueChange={field.onChange}
+                  >
+                    <SelectTrigger>
                       <SelectValue placeholder="Select your role" />
                     </SelectTrigger>
                     <SelectContent>
@@ -141,84 +125,38 @@ const RegistrationForm = () => {
                     </SelectContent>
                   </Select>
                 )}
-              ></Controller>
+              />
             </div>
 
-            {/* Password Field */}
+            {/* Password */}
             <div className="space-y-2">
-              <Label htmlFor="password">Password *</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Create a strong password"
-                  required
-                  {...register("password")}
-                  className={`pl-10 pr-10 `}
-                />
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4 text-muted-foreground" />
-                  ) : (
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                  )}
-                </Button>
-              </div>
+              <Label>Password *</Label>
+              <Input
+                type={showPassword ? "text" : "password"}
+                {...register("password")}
+              />
             </div>
 
-            {/* Confirm Password Field */}
+            {/* Confirm Password */}
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password *</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  id="confirmPassword"
-                  type={showConfirmPassword ? "text" : "password"}
-                  placeholder="Confirm your password"
-                  required
-                  {...register("confirmPassword")}
-                  className={`pl-10 pr-10 `}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff className="w-4 h-4 text-muted-foreground" />
-                  ) : (
-                    <Eye className="w-4 h-4 text-muted-foreground" />
-                  )}
-                </Button>
-              </div>
+              <Label>Confirm Password *</Label>
+              <Input
+                type={showConfirmPassword ? "text" : "password"}
+                {...register("confirmPassword")}
+              />
             </div>
 
-            {/* Submit Button */}
             <Button type="submit" className="w-full">
               Create Account
             </Button>
 
-            <div className="text-center">
-              <p className="text-sm text-muted-foreground">
-                Already have an account?
-                <Link
-                  href="/login"
-                  className="text-primary hover:text-primary/80 font-medium underline-offset-4 hover:underline"
-                >
-                  Sign in here
-                </Link>
-              </p>
-            </div>
+            <p className="text-center text-sm">
+              Already have an account?{" "}
+              <Link href="/login" className="text-primary underline">
+                Sign in here
+              </Link>
+            </p>
+
           </form>
         </CardContent>
       </Card>
